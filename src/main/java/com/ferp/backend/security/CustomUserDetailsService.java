@@ -24,10 +24,14 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .orElseThrow(() ->
                         new UsernameNotFoundException("User not found"));
 
+        String authority = user.isMustChangePassword()
+                ? "PASSWORD_CHANGE_REQUIRED"
+                : "ROLE_" + user.getRole().name();
+
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getUsername())
                 .password(user.getPasswordHash())
-                .roles(user.getRole().name())
+                .authorities(authority)
                 .disabled(!user.isActive())
                 .build();
     }

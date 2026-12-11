@@ -111,4 +111,57 @@ class AuthenticationConfigTest {
                 )
         );
     }
+
+    @Test
+    void shouldAssignRestrictedAuthorityWhenPasswordChangeRequired() {
+
+        user.setMustChangePassword(true);
+
+        Authentication authentication =
+                authenticationManager.authenticate(
+                        new UsernamePasswordAuthenticationToken(
+                                "testadmin",
+                                "TestPassword123!"
+                        )
+                );
+
+        assertTrue(authentication.isAuthenticated());
+
+        assertTrue(authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority()
+                                .equals("PASSWORD_CHANGE_REQUIRED")));
+
+        assertFalse(authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority()
+                                .equals("ROLE_SYSTEM_ADMIN")));
+    }
+
+
+    @Test
+    void shouldAssignNormalRoleAfterPasswordChange() {
+
+        user.setMustChangePassword(false);
+
+        Authentication authentication =
+                authenticationManager.authenticate(
+                        new UsernamePasswordAuthenticationToken(
+                                "testadmin",
+                                "TestPassword123!"
+                        )
+                );
+
+        assertTrue(authentication.isAuthenticated());
+
+        assertTrue(authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority()
+                                .equals("ROLE_SYSTEM_ADMIN")));
+
+        assertFalse(authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority()
+                                .equals("PASSWORD_CHANGE_REQUIRED")));
+    }
 }

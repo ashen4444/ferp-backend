@@ -10,6 +10,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.ferp.backend.dto.ChangePasswordRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Instant;
 
@@ -18,13 +21,16 @@ public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public AuthService(
             AuthenticationManager authenticationManager,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder) {
 
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
@@ -64,5 +70,53 @@ public class AuthService {
             Authentication authentication,
             LoginResponse response
     ) {
+    }
+
+
+    @Transactional
+    public void changePassword(
+            String username,
+            ChangePasswordRequest request) {
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() ->
+                        new BadCredentialsException("User not found"));
+
+        if (!user.isActive()) {
+            throw new AccessDeniedException("Account is disabled");
+        }
+
+        if (!passwordEncoder.matches(
+                request.currentPassword(),
+                user.getPasswordHash())) {
+
+            throw new BadCredentialsException(
+                    "Current password is incorrect");
+        }
+
+        if (passwordEncoder.matches(
+                request.newPassword(),
+                user.getPasswordHash())) {
+
+            throw new IllegalArgumentException(
+                    "New password must be different from the current password");
+        }
+
+        Instant now = Instant.now();
+
+        user.setPasswordHash(
+                passwordEncoder.encode(request.newPassword())
+        );
+
+        if (user.isMustChangePassword()
+                && user.getActivatedAt() == null) {
+
+            user.setActivatedAt(now);
+        }
+
+        user.setMustChangePassword(false);
+        user.setPasswordChangedAt(now);
+
+        userRepository.save(user);
     }
 }

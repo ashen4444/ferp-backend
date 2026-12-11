@@ -16,6 +16,10 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
+import com.ferp.backend.dto.ChangePasswordRequest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
 
 import java.util.Map;
 
@@ -91,5 +95,62 @@ public class AuthController {
         return Map.of(
                 "username", authentication.getName()
         );
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(
+            @Valid @RequestBody ChangePasswordRequest passwordRequest,
+            Authentication authentication,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+
+        try {
+
+            authService.changePassword(
+                    authentication.getName(),
+                    passwordRequest
+            );
+
+            SecurityContextLogoutHandler logoutHandler =
+                    new SecurityContextLogoutHandler();
+
+            logoutHandler.setSecurityContextRepository(
+                    securityContextRepository
+            );
+
+            logoutHandler.logout(
+                    request,
+                    response,
+                    authentication
+            );
+
+            new CookieClearingLogoutHandler("JSESSIONID")
+                    .logout(request, response, authentication);
+
+            return ResponseEntity.ok(Map.of(
+                    "message",
+                    "Password changed successfully. Please log in again."
+            ));
+
+        } catch (BadCredentialsException exception) {
+
+            return ResponseEntity.badRequest().body(Map.of(
+                    "message", "Current password is incorrect"
+            ));
+
+        } catch (IllegalArgumentException exception) {
+
+            return ResponseEntity.badRequest().body(Map.of(
+                    "message",
+                    "New password must be different from the current password"
+            ));
+
+        } catch (AccessDeniedException exception) {
+
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of(
+                            "message", "Access denied"
+                    ));
+        }
     }
 }
