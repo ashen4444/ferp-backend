@@ -5,6 +5,8 @@ import com.ferp.backend.enums.UserRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
+import java.util.Collection;
+import java.util.List;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
@@ -13,4 +15,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByUsername(String username);
 
     boolean existsByRole(UserRole role);
+
+    List<User> findByRoleInOrderByUsernameAsc(
+            Collection<UserRole> roles
+    );
 }
