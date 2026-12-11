@@ -22,6 +22,7 @@ import org.springframework.security.web.authentication.logout.SecurityContextLog
 import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
 
 import com.ferp.backend.service.SessionRevocationService;
+import com.ferp.backend.service.LoginRateLimitService;
 
 import java.util.Map;
 
@@ -33,17 +34,20 @@ public class AuthController {
     private final SecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final SessionRevocationService sessionRevocationService;
+    private final LoginRateLimitService loginRateLimitService;
 
     public AuthController(
             AuthService authService,
             SecurityContextRepository securityContextRepository,
             SessionAuthenticationStrategy sessionAuthenticationStrategy,
-            SessionRevocationService sessionRevocationService) {
+            SessionRevocationService sessionRevocationService,
+            LoginRateLimitService loginRateLimitService) {
 
         this.authService = authService;
         this.securityContextRepository = securityContextRepository;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
         this.sessionRevocationService = sessionRevocationService;
+        this.loginRateLimitService = loginRateLimitService;
     }
 
     @GetMapping("/csrf")
@@ -57,16 +61,27 @@ public class AuthController {
             HttpServletRequest request,
             HttpServletResponse response) {
 
+        String username = loginRequest.username();
+        String ipAddress = request.getRemoteAddr();
+
+        if (!loginRateLimitService.isLoginAllowed(
+                username, ipAddress)) {
+
+            return ResponseEntity
+                    .status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of(
+                            "message",
+                            "Too many login attempts. Please try again later."
+                    ));
+        }
+
         try {
 
             AuthService.LoginResult result =
                     authService.login(loginRequest);
 
             sessionAuthenticationStrategy.onAuthentication(
-                    result.authentication(),
-                    request,
-                    response
-            );
+                    result.authentication(), request, response);
 
             SecurityContext context =
                     SecurityContextHolder.createEmptyContext();
@@ -76,14 +91,15 @@ public class AuthController {
             SecurityContextHolder.setContext(context);
 
             securityContextRepository.saveContext(
-                    context,
-                    request,
-                    response
-            );
+                    context, request, response);
+
+            loginRateLimitService.recordSuccessfulLogin(username);
 
             return ResponseEntity.ok(result.response());
 
         } catch (BadCredentialsException | AccountStatusException exception) {
+
+            loginRateLimitService.recordFailedAttempt(username);
 
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
