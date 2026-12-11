@@ -18,6 +18,11 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.security.web.authentication.session.RegisterSessionAuthenticationStrategy;
+import org.springframework.security.web.session.ConcurrentSessionFilter;
 
 import java.util.List;
 
@@ -36,12 +41,14 @@ public class SecurityConfig {
 
     @Bean
     public SessionAuthenticationStrategy sessionAuthenticationStrategy(
-            CsrfTokenRepository csrfTokenRepository) {
+            CsrfTokenRepository csrfTokenRepository,
+            SessionRegistry sessionRegistry) {
 
         return new CompositeSessionAuthenticationStrategy(
                 List.of(
                         new ChangeSessionIdAuthenticationStrategy(),
-                        new CsrfAuthenticationStrategy(csrfTokenRepository)
+                        new CsrfAuthenticationStrategy(csrfTokenRepository),
+                        new RegisterSessionAuthenticationStrategy(sessionRegistry)
                 )
         );
     }
@@ -50,7 +57,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
-            CsrfTokenRepository csrfTokenRepository) throws Exception {
+            CsrfTokenRepository csrfTokenRepository,
+            SessionRegistry sessionRegistry) throws Exception {
 
         http
                 .authorizeHttpRequests(auth -> auth
@@ -89,6 +97,26 @@ public class SecurityConfig {
                         )
                 );
 
+        http.addFilterAt(
+                new ConcurrentSessionFilter(
+                        sessionRegistry,
+                        event -> event.getResponse().setStatus(
+                                HttpStatus.UNAUTHORIZED.value()
+                        )
+                ),
+                ConcurrentSessionFilter.class
+        );
+
         return http.build();
+    }
+
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 }

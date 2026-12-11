@@ -21,6 +21,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
 
+import com.ferp.backend.service.SessionRevocationService;
+
 import java.util.Map;
 
 @RestController
@@ -30,15 +32,18 @@ public class AuthController {
     private final AuthService authService;
     private final SecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
+    private final SessionRevocationService sessionRevocationService;
 
     public AuthController(
             AuthService authService,
             SecurityContextRepository securityContextRepository,
-            SessionAuthenticationStrategy sessionAuthenticationStrategy) {
+            SessionAuthenticationStrategy sessionAuthenticationStrategy,
+            SessionRevocationService sessionRevocationService) {
 
         this.authService = authService;
         this.securityContextRepository = securityContextRepository;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
+        this.sessionRevocationService = sessionRevocationService;
     }
 
     @GetMapping("/csrf")
@@ -109,6 +114,10 @@ public class AuthController {
             authService.changePassword(
                     authentication.getName(),
                     passwordRequest
+            );
+
+            sessionRevocationService.revokeAllSessions(
+                    authentication.getName()
             );
 
             SecurityContextLogoutHandler logoutHandler =
