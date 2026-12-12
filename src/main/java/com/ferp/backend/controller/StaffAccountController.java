@@ -8,6 +8,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+import com.ferp.backend.dto.CreateStaffAccountRequest;
+import com.ferp.backend.exception.DuplicateUsernameException;
+import jakarta.validation.Valid;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/admin/staff")
 public class StaffAccountController {
@@ -24,5 +35,44 @@ public class StaffAccountController {
     public List<StaffAccountResponse> getStaffAccounts() {
 
         return staffAccountService.getStaffAccounts();
+    }
+
+    @PostMapping
+    public ResponseEntity<?> createStaffAccount(
+            @Valid @RequestBody CreateStaffAccountRequest request) {
+
+        try {
+
+            StaffAccountResponse response =
+                    staffAccountService.createStaffAccount(request);
+
+            return ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .body(response);
+
+        } catch (DuplicateUsernameException exception) {
+
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "message", "Username already exists"
+                    ));
+
+        } catch (IllegalArgumentException exception) {
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(Map.of(
+                            "message", "Invalid staff account details"
+                    ));
+
+        } catch (DataIntegrityViolationException exception) {
+
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "message", "Account creation conflicts with existing data"
+                    ));
+        }
     }
 }
