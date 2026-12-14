@@ -9,6 +9,8 @@ import com.ferp.backend.dto.CreateStaffAccountRequest;
 import com.ferp.backend.entity.User;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import com.ferp.backend.exception.DuplicateUsernameException;
+import com.ferp.backend.exception.StaffAccountNotFoundException;
+import java.time.Instant;
 
 import java.util.List;
 
@@ -91,6 +93,43 @@ public class StaffAccountService {
                 savedUser.getDisabledAt(),
                 savedUser.getLastLoginAt(),
                 savedUser.getPasswordChangedAt()
+        );
+    }
+
+    private User findStaffAccountById(Long id) {
+
+        return userRepository.findById(id)
+                .filter(user ->
+                        user.getRole() == UserRole.SENIOR_STAFF
+                                || user.getRole() == UserRole.JUNIOR_STAFF
+                )
+                .orElseThrow(StaffAccountNotFoundException::new);
+    }
+
+    @Transactional
+    public StaffAccountResponse disableStaffAccount(Long id) {
+
+        User user = findStaffAccountById(id);
+
+        if (user.isActive()) {
+
+            user.setActive(false);
+            user.setDisabledAt(Instant.now());
+
+            userRepository.save(user);
+        }
+
+        return new StaffAccountResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getRole(),
+                user.isActive(),
+                user.isMustChangePassword(),
+                user.getCreatedAt(),
+                user.getActivatedAt(),
+                user.getDisabledAt(),
+                user.getLastLoginAt(),
+                user.getPasswordChangedAt()
         );
     }
 }

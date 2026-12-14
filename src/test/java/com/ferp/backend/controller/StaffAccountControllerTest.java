@@ -34,6 +34,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import com.ferp.backend.exception.StaffAccountNotFoundException;
+import com.ferp.backend.service.SessionRevocationService;
+
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 @WebMvcTest(StaffAccountController.class)
 @Import(SecurityConfig.class)
@@ -44,6 +49,9 @@ class StaffAccountControllerTest {
 
     @MockitoBean
     private StaffAccountService staffAccountService;
+
+    @MockitoBean
+    private SessionRevocationService sessionRevocationService;
 
     @Test
     void shouldRejectUnauthenticatedUser() throws Exception {
@@ -280,5 +288,147 @@ class StaffAccountControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message")
                         .value("Account creation conflicts with existing data"));
+    }
+
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldAllowSystemAdministratorToDisableStaff()
+            throws Exception {
+
+        StaffAccountResponse response =
+                new StaffAccountResponse(
+                        2L,
+                        "staff001",
+                        UserRole.JUNIOR_STAFF,
+                        false,
+                        false,
+                        Instant.now(),
+                        Instant.now(),
+                        Instant.now(),
+                        null,
+                        null
+                );
+
+        when(staffAccountService.disableStaffAccount(2L))
+                .thenReturn(response);
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/disable")
+                                .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("staff001"))
+                .andExpect(jsonPath("$.active").value(false));
+
+        verify(sessionRevocationService)
+                .revokeAllSessions("staff001");
+    }
+
+    @Test
+    void shouldRejectUnauthenticatedStaffDisabling()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/disable")
+                                .with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldRejectStaffDisablingWithoutCsrf()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/disable"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+
+    @Test
+    @WithMockUser(roles = "SENIOR_STAFF")
+    void shouldPreventSeniorStaffFromDisablingAccounts()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/disable")
+                                .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+    @Test
+    @WithMockUser(roles = "JUNIOR_STAFF")
+    void shouldPreventJuniorStaffFromDisablingAccounts()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/disable")
+                                .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+    @Test
+    @WithMockUser(roles = "STUDENT")
+    void shouldPreventStudentFromDisablingAccounts()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/disable")
+                                .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "PASSWORD_CHANGE_REQUIRED")
+    void shouldRejectStaffDisablingBeforeMandatoryPasswordChange()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/disable")
+                                .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldReturnNotFoundWhenDisablingInvalidAccount()
+            throws Exception {
+
+        when(staffAccountService.disableStaffAccount(99999L))
+                .thenThrow(new StaffAccountNotFoundException());
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/99999/disable")
+                                .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message")
+                        .value("Staff account not found"));
+
+        verifyNoInteractions(sessionRevocationService);
     }
 }

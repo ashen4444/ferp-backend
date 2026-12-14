@@ -19,16 +19,25 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.Map;
 
+import com.ferp.backend.exception.StaffAccountNotFoundException;
+import com.ferp.backend.service.SessionRevocationService;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
+
 @RestController
 @RequestMapping("/api/admin/staff")
 public class StaffAccountController {
 
     private final StaffAccountService staffAccountService;
+    private final SessionRevocationService sessionRevocationService;
 
     public StaffAccountController(
-            StaffAccountService staffAccountService) {
+            StaffAccountService staffAccountService,
+            SessionRevocationService sessionRevocationService) {
 
         this.staffAccountService = staffAccountService;
+        this.sessionRevocationService = sessionRevocationService;
     }
 
     @GetMapping
@@ -72,6 +81,30 @@ public class StaffAccountController {
                     .status(HttpStatus.CONFLICT)
                     .body(Map.of(
                             "message", "Account creation conflicts with existing data"
+                    ));
+        }
+    }
+
+    @PatchMapping("/{id}/disable")
+    public ResponseEntity<?> disableStaffAccount(
+            @PathVariable("id") Long id) {
+
+        try {
+
+            StaffAccountResponse response =
+                    staffAccountService.disableStaffAccount(id);
+
+            sessionRevocationService.revokeAllSessions(
+                    response.username());
+
+            return ResponseEntity.ok(response);
+
+        } catch (StaffAccountNotFoundException exception) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(Map.of(
+                            "message", "Staff account not found"
                     ));
         }
     }
