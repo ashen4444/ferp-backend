@@ -108,4 +108,25 @@ public class StaffAccountController {
                     ));
         }
     }
+
+    @PatchMapping("/{id}/reactivate")
+    public ResponseEntity<?> reactivateStaffAccount(
+            @PathVariable("id") Long id) {
+
+        try {
+
+            StaffAccountResponse response =
+                    staffAccountService.reactivateStaffAccount(id);
+
+            return ResponseEntity.ok(response);
+
+        } catch (StaffAccountNotFoundException exception) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(Map.of(
+                            "message", "Staff account not found"
+                    ));
+        }
+    }
 }

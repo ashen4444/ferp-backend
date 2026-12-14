@@ -20,6 +20,9 @@ import com.ferp.backend.exception.StaffAccountNotFoundException;
 import java.time.Instant;
 import java.util.Optional;
 
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
 class StaffAccountServiceTest {
 
     private UserRepository userRepository;
@@ -321,6 +324,137 @@ class StaffAccountServiceTest {
 
         assertTrue(user.isActive());
         assertNull(user.getDisabledAt());
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+
+    @Test
+    void shouldReactivateDisabledStaffAccount() {
+
+        User user = new User(
+                "staff001",
+                "testPasswordHash",
+                UserRole.JUNIOR_STAFF
+        );
+
+        Instant previousActivation =
+                Instant.parse("2026-12-01T10:00:00Z");
+
+        Instant disabledAt =
+                Instant.parse("2026-12-02T10:00:00Z");
+
+        user.setActive(false);
+        user.setMustChangePassword(false);
+        user.setActivatedAt(previousActivation);
+        user.setDisabledAt(disabledAt);
+
+        when(userRepository.findById(2L))
+                .thenReturn(Optional.of(user));
+
+        StaffAccountResponse response =
+                staffAccountService.reactivateStaffAccount(2L);
+
+        assertTrue(response.active());
+        assertFalse(response.mustChangePassword());
+        assertTrue(response.activatedAt().isAfter(previousActivation));
+        assertEquals(disabledAt, response.disabledAt());
+        assertEquals("testPasswordHash", user.getPasswordHash());
+
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void shouldReactivateStaffWithPendingPasswordChange() {
+
+        User user = new User(
+                "staff002",
+                "testPasswordHash",
+                UserRole.SENIOR_STAFF
+        );
+
+        user.setActive(false);
+        user.setMustChangePassword(true);
+
+        when(userRepository.findById(3L))
+                .thenReturn(Optional.of(user));
+
+        StaffAccountResponse response =
+                staffAccountService.reactivateStaffAccount(3L);
+
+        assertTrue(response.active());
+        assertTrue(response.mustChangePassword());
+        assertNull(response.activatedAt());
+
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void shouldPreserveTimestampWhenAccountAlreadyActive() {
+
+        User user = new User(
+                "staff001",
+                "testPasswordHash",
+                UserRole.JUNIOR_STAFF
+        );
+
+        Instant originalActivatedAt =
+                Instant.parse("2026-12-01T10:00:00Z");
+
+        user.setActive(true);
+        user.setMustChangePassword(false);
+        user.setActivatedAt(originalActivatedAt);
+
+        when(userRepository.findById(2L))
+                .thenReturn(Optional.of(user));
+
+        StaffAccountResponse response =
+                staffAccountService.reactivateStaffAccount(2L);
+
+        assertTrue(response.active());
+        assertEquals(originalActivatedAt, response.activatedAt());
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void shouldRejectReactivationOfNonexistentAccount() {
+
+        when(userRepository.findById(99999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                StaffAccountNotFoundException.class,
+                () -> staffAccountService.reactivateStaffAccount(99999L)
+        );
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = UserRole.class,
+            names = {"SYSTEM_ADMIN", "STUDENT"}
+    )
+    void shouldRejectReactivationOfNonStaffAccount(UserRole role) {
+
+        User user = new User(
+                "testuser",
+                "testPasswordHash",
+                role
+        );
+
+        user.setActive(false);
+
+        when(userRepository.findById(4L))
+                .thenReturn(Optional.of(user));
+
+        assertThrows(
+                StaffAccountNotFoundException.class,
+                () -> staffAccountService.reactivateStaffAccount(4L)
+        );
+
+        assertFalse(user.isActive());
 
         verify(userRepository, never()).save(any(User.class));
     }

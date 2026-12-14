@@ -132,4 +132,34 @@ public class StaffAccountService {
                 user.getPasswordChangedAt()
         );
     }
+
+    @Transactional
+    public StaffAccountResponse reactivateStaffAccount(Long id) {
+
+        User user = findStaffAccountById(id);
+
+        if (!user.isActive()) {
+
+            user.setActive(true);
+
+            if (!user.isMustChangePassword()) {
+                user.setActivatedAt(Instant.now());
+            }
+
+            userRepository.save(user);
+        }
+
+        return new StaffAccountResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getRole(),
+                user.isActive(),
+                user.isMustChangePassword(),
+                user.getCreatedAt(),
+                user.getActivatedAt(),
+                user.getDisabledAt(),
+                user.getLastLoginAt(),
+                user.getPasswordChangedAt()
+        );
+    }
 }

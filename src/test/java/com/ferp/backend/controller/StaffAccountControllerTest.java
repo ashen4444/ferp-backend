@@ -40,6 +40,12 @@ import com.ferp.backend.service.SessionRevocationService;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+
 @WebMvcTest(StaffAccountController.class)
 @Import(SecurityConfig.class)
 class StaffAccountControllerTest {
@@ -424,6 +430,101 @@ class StaffAccountControllerTest {
 
         mockMvc.perform(
                         patch("/api/admin/staff/99999/disable")
+                                .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message")
+                        .value("Staff account not found"));
+
+        verifyNoInteractions(sessionRevocationService);
+    }
+
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldAllowSystemAdministratorToReactivateStaff()
+            throws Exception {
+
+        StaffAccountResponse response =
+                new StaffAccountResponse(
+                        2L,
+                        "staff001",
+                        UserRole.JUNIOR_STAFF,
+                        true,
+                        false,
+                        Instant.now(),
+                        Instant.now(),
+                        Instant.now(),
+                        null,
+                        null
+                );
+
+        when(staffAccountService.reactivateStaffAccount(2L))
+                .thenReturn(response);
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/reactivate")
+                                .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.username").value("staff001"));
+
+        verifyNoInteractions(sessionRevocationService);
+    }
+
+    @Test
+    void shouldRejectUnauthenticatedStaffReactivation()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/reactivate")
+                                .with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(staffAccountService);
+    }
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldRejectStaffReactivationWithoutCsrf()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/reactivate"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(staffAccountService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "ROLE_SENIOR_STAFF",
+            "ROLE_JUNIOR_STAFF",
+            "ROLE_STUDENT",
+            "PASSWORD_CHANGE_REQUIRED"
+    })
+    void shouldRejectUnauthorizedStaffReactivation(
+            String authority) throws Exception {
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/2/reactivate")
+                                .with(user("testuser").authorities(
+                                        new SimpleGrantedAuthority(authority)))
+                                .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(staffAccountService);
+    }
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldReturnNotFoundWhenReactivatingInvalidAccount()
+            throws Exception {
+
+        when(staffAccountService.reactivateStaffAccount(99999L))
+                .thenThrow(new StaffAccountNotFoundException());
+
+        mockMvc.perform(
+                        patch("/api/admin/staff/99999/reactivate")
                                 .with(csrf()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message")

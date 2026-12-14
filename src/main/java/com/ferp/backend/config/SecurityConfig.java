@@ -71,6 +71,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/admin/staff").hasRole("SYSTEM_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/admin/staff").hasRole("SYSTEM_ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/staff/*/disable").hasRole("SYSTEM_ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/staff/*/reactivate").hasRole("SYSTEM_ADMIN")
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context
