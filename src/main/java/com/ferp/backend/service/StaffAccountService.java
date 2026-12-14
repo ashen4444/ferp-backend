@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.ferp.backend.exception.DuplicateUsernameException;
 import com.ferp.backend.exception.StaffAccountNotFoundException;
 import java.time.Instant;
+import com.ferp.backend.dto.ResetStaffPasswordRequest;
 
 import java.util.List;
 
@@ -148,6 +149,44 @@ public class StaffAccountService {
 
             userRepository.save(user);
         }
+
+        return new StaffAccountResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getRole(),
+                user.isActive(),
+                user.isMustChangePassword(),
+                user.getCreatedAt(),
+                user.getActivatedAt(),
+                user.getDisabledAt(),
+                user.getLastLoginAt(),
+                user.getPasswordChangedAt()
+        );
+    }
+
+    @Transactional
+    public StaffAccountResponse resetStaffPassword(
+            Long id,
+            ResetStaffPasswordRequest request) {
+
+        User user = findStaffAccountById(id);
+
+        if (passwordEncoder.matches(
+                request.temporaryPassword(),
+                user.getPasswordHash())) {
+
+            throw new IllegalArgumentException(
+                    "The selected temporary password cannot be used. Please choose another password.");
+        }
+
+        user.setPasswordHash(
+                passwordEncoder.encode(request.temporaryPassword())
+        );
+
+        user.setMustChangePassword(true);
+        user.setPasswordChangedAt(Instant.now());
+
+        userRepository.save(user);
 
         return new StaffAccountResponse(
                 user.getId(),

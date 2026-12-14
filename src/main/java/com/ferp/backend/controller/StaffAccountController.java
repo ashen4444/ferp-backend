@@ -23,6 +23,7 @@ import com.ferp.backend.exception.StaffAccountNotFoundException;
 import com.ferp.backend.service.SessionRevocationService;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import com.ferp.backend.dto.ResetStaffPasswordRequest;
 
 
 @RestController
@@ -126,6 +127,41 @@ public class StaffAccountController {
                     .status(HttpStatus.NOT_FOUND)
                     .body(Map.of(
                             "message", "Staff account not found"
+                    ));
+        }
+    }
+
+
+    @PostMapping("/{id}/reset-password")
+    public ResponseEntity<?> resetStaffPassword(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody ResetStaffPasswordRequest request) {
+
+        try {
+
+            StaffAccountResponse response =
+                    staffAccountService.resetStaffPassword(id, request);
+
+            sessionRevocationService.revokeAllSessions(
+                    response.username());
+
+            return ResponseEntity.ok(response);
+
+        } catch (StaffAccountNotFoundException exception) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(Map.of(
+                            "message", "Staff account not found"
+                    ));
+
+        } catch (IllegalArgumentException exception) {
+
+            return ResponseEntity
+                    .badRequest()
+                    .body(Map.of(
+                            "message",
+                            "The selected temporary password cannot be used. Please choose another password."
                     ));
         }
     }

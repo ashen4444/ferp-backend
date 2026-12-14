@@ -23,6 +23,9 @@ import java.util.Optional;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import com.ferp.backend.dto.ResetStaffPasswordRequest;
+import org.junit.jupiter.params.provider.ValueSource;
+
 class StaffAccountServiceTest {
 
     private UserRepository userRepository;
@@ -455,6 +458,128 @@ class StaffAccountServiceTest {
         );
 
         assertFalse(user.isActive());
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldResetStaffPassword(boolean active) {
+
+        String oldHash = passwordEncoder.encode("old12");
+
+        User user = new User(
+                "staff001",
+                oldHash,
+                UserRole.JUNIOR_STAFF
+        );
+
+        Instant activatedAt =
+                Instant.parse("2026-12-01T10:00:00Z");
+
+        Instant previousPasswordChangedAt =
+                Instant.parse("2026-12-02T10:00:00Z");
+
+        user.setActive(active);
+        user.setMustChangePassword(false);
+        user.setActivatedAt(activatedAt);
+        user.setPasswordChangedAt(previousPasswordChangedAt);
+
+        when(userRepository.findById(2L))
+                .thenReturn(Optional.of(user));
+
+        StaffAccountResponse response =
+                staffAccountService.resetStaffPassword(
+                        2L,
+                        new ResetStaffPasswordRequest("tmp12")
+                );
+
+        assertEquals(active, response.active());
+        assertTrue(response.mustChangePassword());
+
+        assertTrue(passwordEncoder.matches(
+                "tmp12", user.getPasswordHash()));
+
+        assertFalse(passwordEncoder.matches(
+                "old12", user.getPasswordHash()));
+
+        assertEquals(activatedAt, response.activatedAt());
+
+        assertTrue(response.passwordChangedAt()
+                .isAfter(previousPasswordChangedAt));
+
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void shouldRejectSameTemporaryPassword() {
+
+        String originalHash = passwordEncoder.encode("old12");
+
+        User user = new User(
+                "staff001",
+                originalHash,
+                UserRole.JUNIOR_STAFF
+        );
+
+        user.setMustChangePassword(false);
+
+        when(userRepository.findById(2L))
+                .thenReturn(Optional.of(user));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> staffAccountService.resetStaffPassword(
+                        2L,
+                        new ResetStaffPasswordRequest("old12"))
+        );
+
+        assertEquals(originalHash, user.getPasswordHash());
+        assertFalse(user.isMustChangePassword());
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void shouldRejectPasswordResetForNonexistentAccount() {
+
+        when(userRepository.findById(99999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                StaffAccountNotFoundException.class,
+                () -> staffAccountService.resetStaffPassword(
+                        99999L,
+                        new ResetStaffPasswordRequest("tmp12"))
+        );
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = UserRole.class,
+            names = {"SYSTEM_ADMIN", "STUDENT"}
+    )
+    void shouldRejectPasswordResetForNonStaffAccount(
+            UserRole role) {
+
+        User user = new User(
+                "testuser",
+                "testPasswordHash",
+                role
+        );
+
+        when(userRepository.findById(4L))
+                .thenReturn(Optional.of(user));
+
+        assertThrows(
+                StaffAccountNotFoundException.class,
+                () -> staffAccountService.resetStaffPassword(
+                        4L,
+                        new ResetStaffPasswordRequest("tmp12"))
+        );
 
         verify(userRepository, never()).save(any(User.class));
     }

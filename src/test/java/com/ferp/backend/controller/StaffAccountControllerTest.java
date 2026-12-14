@@ -45,6 +45,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import com.ferp.backend.dto.ResetStaffPasswordRequest;
 
 @WebMvcTest(StaffAccountController.class)
 @Import(SecurityConfig.class)
@@ -531,5 +532,157 @@ class StaffAccountControllerTest {
                         .value("Staff account not found"));
 
         verifyNoInteractions(sessionRevocationService);
+    }
+
+    private MockHttpServletRequestBuilder resetPasswordRequest(
+            long id) {
+
+        return post("/api/admin/staff/" + id + "/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "temporaryPassword": "tmp12"
+                    }
+                    """);
+    }
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldAllowSystemAdministratorToResetStaffPassword()
+            throws Exception {
+
+        StaffAccountResponse response =
+                new StaffAccountResponse(
+                        2L,
+                        "staff001",
+                        UserRole.JUNIOR_STAFF,
+                        true,
+                        true,
+                        Instant.now(),
+                        Instant.now(),
+                        null,
+                        null,
+                        Instant.now()
+                );
+
+        when(staffAccountService.resetStaffPassword(
+                2L,
+                new ResetStaffPasswordRequest("tmp12")))
+                .thenReturn(response);
+
+        mockMvc.perform(
+                        resetPasswordRequest(2L).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("staff001"))
+                .andExpect(jsonPath("$.mustChangePassword").value(true))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        verify(sessionRevocationService)
+                .revokeAllSessions("staff001");
+    }
+
+    @Test
+    void shouldRejectUnauthenticatedPasswordReset()
+            throws Exception {
+
+        mockMvc.perform(
+                        resetPasswordRequest(2L).with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldRejectPasswordResetWithoutCsrf()
+            throws Exception {
+
+        mockMvc.perform(resetPasswordRequest(2L))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "ROLE_SENIOR_STAFF",
+            "ROLE_JUNIOR_STAFF",
+            "ROLE_STUDENT",
+            "PASSWORD_CHANGE_REQUIRED"
+    })
+    void shouldRejectUnauthorizedPasswordReset(
+            String authority) throws Exception {
+
+        mockMvc.perform(
+                        resetPasswordRequest(2L)
+                                .with(user("testuser").authorities(
+                                        new SimpleGrantedAuthority(authority)))
+                                .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
+    }
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldReturnNotFoundForInvalidPasswordResetAccount()
+            throws Exception {
+
+        when(staffAccountService.resetStaffPassword(
+                99999L,
+                new ResetStaffPasswordRequest("tmp12")))
+                .thenThrow(new StaffAccountNotFoundException());
+
+        mockMvc.perform(
+                        resetPasswordRequest(99999L).with(csrf()))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(sessionRevocationService);
+    }
+
+    @Test
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldRejectReuseOfCurrentPassword()
+            throws Exception {
+
+        when(staffAccountService.resetStaffPassword(
+                2L,
+                new ResetStaffPasswordRequest("tmp12")))
+                .thenThrow(new IllegalArgumentException());
+
+        mockMvc.perform(
+                        resetPasswordRequest(2L).with(csrf()))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(sessionRevocationService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{}",
+            "{\"temporaryPassword\":\"\"}",
+            "{\"temporaryPassword\":\" \"}",
+            "{\"temporaryPassword\":\"123456\"}"
+    })
+    @WithMockUser(roles = "SYSTEM_ADMIN")
+    void shouldRejectInvalidTemporaryPassword(
+            String requestBody) throws Exception {
+
+        mockMvc.perform(
+                        post("/api/admin/staff/2/reset-password")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(requestBody))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(
+                staffAccountService,
+                sessionRevocationService);
     }
 }
