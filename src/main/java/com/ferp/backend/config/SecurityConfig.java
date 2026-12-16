@@ -73,6 +73,26 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/staff/*/disable").hasRole("SYSTEM_ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/staff/*/reactivate").hasRole("SYSTEM_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/admin/staff/*/reset-password").hasRole("SYSTEM_ADMIN")
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/degree-programmes",
+                                "/api/degree-programmes/*"
+                        ).hasAnyRole("SENIOR_STAFF", "JUNIOR_STAFF")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/degree-programmes"
+                        ).hasRole("SENIOR_STAFF")
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/degree-programmes/*"
+                        ).hasRole("SENIOR_STAFF")
+
+                        .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/api/degree-programmes/*"
+                        ).hasRole("SENIOR_STAFF")
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context
