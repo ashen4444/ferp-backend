@@ -75,7 +75,7 @@ public class DegreeProgrammeService {
     public DegreeProgrammeResponse updateProgramme(
             Long id, DegreeProgrammeRequest request) {
 
-        DegreeProgramme programme = findProgramme(id);
+        DegreeProgramme programme = findProgrammeForUpdate(id);
         ensureNoStudentsAssigned(id);
 
         ValidatedProgramme data = validate(request);
@@ -90,7 +90,7 @@ public class DegreeProgrammeService {
     @Transactional
     public void deleteProgramme(Long id) {
 
-        DegreeProgramme programme = findProgramme(id);
+        DegreeProgramme programme = findProgrammeForUpdate(id);
         ensureNoStudentsAssigned(id);
 
         repository.delete(programme);
@@ -265,6 +265,15 @@ public class DegreeProgrammeService {
                     "Degree programme cannot be modified because students are registered under it"
             );
         }
+    }
+
+    private DegreeProgramme findProgrammeForUpdate(Long id) {
+
+        return repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Degree programme not found"
+                ));
     }
 }
 

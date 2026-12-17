@@ -93,6 +93,11 @@ public class SecurityConfig {
                                 HttpMethod.DELETE,
                                 "/api/degree-programmes/*"
                         ).hasRole("SENIOR_STAFF")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/students/import/preview"
+                        ).hasRole("JUNIOR_STAFF")
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context

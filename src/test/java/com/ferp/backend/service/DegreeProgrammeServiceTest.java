@@ -5,6 +5,7 @@ import com.ferp.backend.dto.DegreeProgrammeRequest;
 import com.ferp.backend.dto.DegreeProgrammeResponse;
 import com.ferp.backend.entity.DegreeProgramme;
 import com.ferp.backend.repository.DegreeProgrammeRepository;
+import com.ferp.backend.repository.StudentRepository;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,6 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import com.ferp.backend.repository.StudentRepository;
 
 @ExtendWith(MockitoExtension.class)
 class DegreeProgrammeServiceTest {
@@ -80,7 +80,10 @@ class DegreeProgrammeServiceTest {
 
         assertEquals("BS", response.programmeCode());
         assertEquals("Biological Science", response.programmeName());
-        assertEquals(Short.valueOf((short) 3), response.durationYears());
+        assertEquals(
+                Short.valueOf((short) 3),
+                response.durationYears()
+        );
         assertEquals("BS", response.registrationPrefix());
 
         verify(repository).saveAndFlush(any(DegreeProgramme.class));
@@ -114,7 +117,8 @@ class DegreeProgrammeServiceTest {
                         code,
                         name,
                         duration == null
-                                ? null : new BigDecimal(duration),
+                                ? null
+                                : new BigDecimal(duration),
                         prefix
                 );
 
@@ -189,7 +193,8 @@ class DegreeProgrammeServiceTest {
             "uq_degree_programme_code",
             "uq_registration_prefix"
     })
-    void shouldHandleDatabaseUniquenessConflict(String constraintName) {
+    void shouldHandleDatabaseUniquenessConflict(
+            String constraintName) {
 
         ConstraintViolationException violation =
                 mock(ConstraintViolationException.class);
@@ -199,7 +204,9 @@ class DegreeProgrammeServiceTest {
 
         when(repository.saveAndFlush(any(DegreeProgramme.class)))
                 .thenThrow(new DataIntegrityViolationException(
-                        "Duplicate value", violation));
+                        "Duplicate value",
+                        violation
+                ));
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -222,7 +229,10 @@ class DegreeProgrammeServiceTest {
                 service.getProgrammes(null);
 
         assertEquals(1, response.size());
-        assertEquals("BS", response.getFirst().programmeCode());
+        assertEquals(
+                "BS",
+                response.getFirst().programmeCode()
+        );
     }
 
     @Test
@@ -230,14 +240,19 @@ class DegreeProgrammeServiceTest {
 
         when(repository
                 .findByProgrammeCodeContainingIgnoreCaseOrProgrammeNameContainingIgnoreCase(
-                        "biological", "biological"))
+                        "biological",
+                        "biological"
+                ))
                 .thenReturn(List.of(existingProgramme()));
 
         List<DegreeProgrammeResponse> response =
                 service.getProgrammes(" biological ");
 
         assertEquals(1, response.size());
-        assertEquals("BS", response.getFirst().programmeCode());
+        assertEquals(
+                "BS",
+                response.getFirst().programmeCode()
+        );
     }
 
     @Test
@@ -257,7 +272,7 @@ class DegreeProgrammeServiceTest {
 
         DegreeProgramme programme = existingProgramme();
 
-        when(repository.findById(1L))
+        when(repository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(programme));
 
         when(repository.saveAndFlush(any(DegreeProgramme.class)))
@@ -293,9 +308,10 @@ class DegreeProgrammeServiceTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void shouldRejectDuplicateValuesDuringUpdate(boolean duplicateCode) {
+    void shouldRejectDuplicateValuesDuringUpdate(
+            boolean duplicateCode) {
 
-        when(repository.findById(1L))
+        when(repository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(existingProgramme()));
 
         if (duplicateCode) {
@@ -328,7 +344,7 @@ class DegreeProgrammeServiceTest {
 
         DegreeProgramme programme = existingProgramme();
 
-        when(repository.findById(1L))
+        when(repository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(programme));
 
         service.deleteProgramme(1L);
@@ -337,20 +353,27 @@ class DegreeProgrammeServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GET", "UPDATE", "DELETE"})
+    @ValueSource(strings = {
+            "GET",
+            "UPDATE",
+            "DELETE"
+    })
     void shouldRejectNonexistentProgramme(String operation) {
-
-        when(repository.findById(99L))
-                .thenReturn(Optional.empty());
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
                 () -> {
                     switch (operation) {
+
                         case "GET" ->
                                 service.getProgramme(99L);
+
                         case "UPDATE" ->
-                                service.updateProgramme(99L, validRequest());
+                                service.updateProgramme(
+                                        99L,
+                                        validRequest()
+                                );
+
                         case "DELETE" ->
                                 service.deleteProgramme(99L);
                     }
@@ -363,12 +386,10 @@ class DegreeProgrammeServiceTest {
         );
     }
 
-
-
     @Test
     void shouldRejectProgrammeUpdateWhenStudentsExist() {
 
-        when(repository.findById(1L))
+        when(repository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(existingProgramme()));
 
         when(studentRepository.existsByDegreeProgramme_Id(1L))
@@ -376,7 +397,10 @@ class DegreeProgrammeServiceTest {
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> service.updateProgramme(1L, validRequest())
+                () -> service.updateProgramme(
+                        1L,
+                        validRequest()
+                )
         );
 
         assertEquals(
@@ -391,7 +415,7 @@ class DegreeProgrammeServiceTest {
     @Test
     void shouldRejectProgrammeDeletionWhenStudentsExist() {
 
-        when(repository.findById(1L))
+        when(repository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(existingProgramme()));
 
         when(studentRepository.existsByDegreeProgramme_Id(1L))
@@ -410,6 +434,4 @@ class DegreeProgrammeServiceTest {
         verify(repository, never())
                 .delete(any(DegreeProgramme.class));
     }
-
 }
-

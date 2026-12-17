@@ -7,6 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Collection;
+
 public interface StudentRepository
         extends JpaRepository<Student, Long> {
 
@@ -30,5 +34,33 @@ public interface StudentRepository
             Long degreeProgrammeId,
             String intakeAcademicYear
     );
+
+
+    @Query("""
+       SELECT s.registrationNumber
+       FROM Student s
+       WHERE s.registrationNumber IN :numbers
+       """)
+    List<String> findExistingRegistrationNumbers(
+            @Param("numbers") Collection<String> numbers);
+
+
+    @Query("""
+       SELECT LOWER(s.universityEmail)
+       FROM Student s
+       WHERE LOWER(s.universityEmail) IN :emails
+       """)
+    List<String> findExistingUniversityEmails(
+            @Param("emails") Collection<String> emails);
+
+
+    @Query("""
+       SELECT s.phoneNumber
+       FROM Student s
+       WHERE s.phoneNumber IN :numbers
+       """)
+    List<String> findExistingPhoneNumbers(
+            @Param("numbers") Collection<String> numbers);
+
 }
 
