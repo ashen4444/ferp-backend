@@ -26,12 +26,16 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import com.ferp.backend.repository.StudentRepository;
 
 @ExtendWith(MockitoExtension.class)
 class DegreeProgrammeServiceTest {
 
     @Mock
     private DegreeProgrammeRepository repository;
+
+    @Mock
+    private StudentRepository studentRepository;
 
     @InjectMocks
     private DegreeProgrammeService service;
@@ -358,5 +362,54 @@ class DegreeProgrammeServiceTest {
                 exception.getStatusCode()
         );
     }
+
+
+
+    @Test
+    void shouldRejectProgrammeUpdateWhenStudentsExist() {
+
+        when(repository.findById(1L))
+                .thenReturn(Optional.of(existingProgramme()));
+
+        when(studentRepository.existsByDegreeProgramme_Id(1L))
+                .thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.updateProgramme(1L, validRequest())
+        );
+
+        assertEquals(
+                HttpStatus.CONFLICT,
+                exception.getStatusCode()
+        );
+
+        verify(repository, never())
+                .saveAndFlush(any(DegreeProgramme.class));
+    }
+
+    @Test
+    void shouldRejectProgrammeDeletionWhenStudentsExist() {
+
+        when(repository.findById(1L))
+                .thenReturn(Optional.of(existingProgramme()));
+
+        when(studentRepository.existsByDegreeProgramme_Id(1L))
+                .thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.deleteProgramme(1L)
+        );
+
+        assertEquals(
+                HttpStatus.CONFLICT,
+                exception.getStatusCode()
+        );
+
+        verify(repository, never())
+                .delete(any(DegreeProgramme.class));
+    }
+
 }
 

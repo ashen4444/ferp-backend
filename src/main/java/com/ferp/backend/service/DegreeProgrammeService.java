@@ -1,10 +1,10 @@
-
 package com.ferp.backend.service;
 
 import com.ferp.backend.dto.DegreeProgrammeRequest;
 import com.ferp.backend.dto.DegreeProgrammeResponse;
 import com.ferp.backend.entity.DegreeProgramme;
 import com.ferp.backend.repository.DegreeProgrammeRepository;
+import com.ferp.backend.repository.StudentRepository;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,10 +22,14 @@ import java.util.Locale;
 public class DegreeProgrammeService {
 
     private final DegreeProgrammeRepository repository;
+    private final StudentRepository studentRepository;
 
     public DegreeProgrammeService(
-            DegreeProgrammeRepository repository) {
+            DegreeProgrammeRepository repository,
+            StudentRepository studentRepository) {
+
         this.repository = repository;
+        this.studentRepository = studentRepository;
     }
 
     @Transactional
@@ -72,6 +76,7 @@ public class DegreeProgrammeService {
             Long id, DegreeProgrammeRequest request) {
 
         DegreeProgramme programme = findProgramme(id);
+        ensureNoStudentsAssigned(id);
 
         ValidatedProgramme data = validate(request);
 
@@ -86,6 +91,7 @@ public class DegreeProgrammeService {
     public void deleteProgramme(Long id) {
 
         DegreeProgramme programme = findProgramme(id);
+        ensureNoStudentsAssigned(id);
 
         repository.delete(programme);
     }
@@ -249,6 +255,16 @@ public class DegreeProgrammeService {
             Short duration,
             String prefix
     ) {
+    }
+
+    private void ensureNoStudentsAssigned(Long programmeId) {
+
+        if (studentRepository.existsByDegreeProgramme_Id(programmeId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Degree programme cannot be modified because students are registered under it"
+            );
+        }
     }
 }
 
