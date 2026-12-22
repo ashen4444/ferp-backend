@@ -109,6 +109,11 @@ public class SecurityConfig {
                                 "/api/students/import/confirm"
                         ).hasRole("JUNIOR_STAFF")
 
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/students"
+                        ).hasRole("JUNIOR_STAFF")
+
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context
