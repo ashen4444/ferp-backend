@@ -7,13 +7,19 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 public interface StudentRepository
         extends JpaRepository<Student, Long>,
                 JpaSpecificationExecutor<Student>{
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Student s WHERE s.id = :id")
+    Optional<Student> findByIdForUpdate(@Param("id") Long id);
 
     boolean existsByRegistrationNumber(
             String registrationNumber);
