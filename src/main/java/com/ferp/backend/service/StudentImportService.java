@@ -19,14 +19,15 @@ import java.util.List;
 import java.util.Locale;
 
 @Service
-public class StudentCsvImportService {
+public class StudentImportService {
 
-    private final StudentCsvValidationService validationService;
+
+    private final StudentFileValidationService validationService;
     private final StudentRepository studentRepository;
     private final DegreeProgrammeRepository programmeRepository;
 
-    public StudentCsvImportService(
-            StudentCsvValidationService validationService,
+    public StudentImportService(
+            StudentFileValidationService validationService,
             StudentRepository studentRepository,
             DegreeProgrammeRepository programmeRepository) {
 
@@ -35,13 +36,13 @@ public class StudentCsvImportService {
         this.programmeRepository = programmeRepository;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = IOException.class)
     public StudentImportResult confirmImport(
             MultipartFile file,
             Long degreeProgrammeId,
             String intakeAcademicYear) throws IOException {
 
-        // Validate the degree programme ID.
+        // Validate the selected degree programme.
 
         if (degreeProgrammeId == null) {
             throw new ResponseStatusException(
@@ -50,7 +51,7 @@ public class StudentCsvImportService {
             );
         }
 
-        // Lock the selected degree programme until the transaction ends.
+        // Lock the programme during validation and insertion.
 
         DegreeProgramme programme = programmeRepository
                 .findByIdForUpdate(degreeProgrammeId)
@@ -59,10 +60,10 @@ public class StudentCsvImportService {
                         "Degree programme not found"
                 ));
 
-        // Revalidate the entire CSV before saving anything.
+        // Revalidate the uploaded CSV or Excel file.
 
-        StudentCsvValidationService.StudentCsvPreview preview =
-                validationService.validateCsv(
+        StudentImportValidationService.StudentImportPreview preview =
+                validationService.validateFile(
                         file,
                         degreeProgrammeId,
                         intakeAcademicYear
@@ -71,15 +72,16 @@ public class StudentCsvImportService {
         if (!preview.valid()) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
-                    "CSV contains validation errors. Correct the file and preview it again."
+                    "Uploaded file contains validation errors. "
+                            + "Correct the file and preview it again."
             );
         }
 
-        // Convert validated CSV rows into Student entities.
+        // Convert validated rows into Student entities.
 
         List<Student> students = new ArrayList<>();
 
-        for (StudentCsvValidationService.StudentPreviewRow previewRow
+        for (StudentImportValidationService.StudentPreviewRow previewRow
                 : preview.rows()) {
 
             StudentImportRow row = previewRow.student();
@@ -119,10 +121,11 @@ public class StudentCsvImportService {
             students.add(student);
         }
 
-        // Insert the entire batch within a single transaction.
+        // Insert the complete batch in one transaction.
 
         try {
             studentRepository.saveAllAndFlush(students);
+
         } catch (DataIntegrityViolationException exception) {
 
             throw new ResponseStatusException(
@@ -131,8 +134,6 @@ public class StudentCsvImportService {
                     exception
             );
         }
-
-        // Return the import summary.
 
         return new StudentImportResult(
                 students.size(),

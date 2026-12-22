@@ -98,6 +98,17 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/students/import/preview"
                         ).hasRole("JUNIOR_STAFF")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/students/import/confirm"
+                        ).hasRole("JUNIOR_STAFF")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/students/import/confirm"
+                        ).hasRole("JUNIOR_STAFF")
+
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context

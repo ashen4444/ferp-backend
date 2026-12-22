@@ -1,7 +1,8 @@
-
 package com.ferp.backend.controller;
 
-import com.ferp.backend.service.StudentCsvValidationService;
+import com.ferp.backend.service.StudentImportService;
+import com.ferp.backend.service.StudentFileValidationService;
+import com.ferp.backend.service.StudentImportValidationService;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -15,34 +16,64 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/students/import")
-public class StudentCsvImportController {
+public class StudentImportController {
 
-    private final StudentCsvValidationService validationService;
+    private final StudentFileValidationService validationService;
+    private final StudentImportService importService;
 
-    public StudentCsvImportController(
-            StudentCsvValidationService validationService) {
+    public StudentImportController(
+            StudentFileValidationService validationService,
+            StudentImportService importService) {
+
         this.validationService = validationService;
+        this.importService = importService;
     }
 
     @PostMapping(
             value = "/preview",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
-    public ResponseEntity<StudentCsvValidationService.StudentCsvPreview>
-    previewCsv(
+    public ResponseEntity<StudentImportValidationService.StudentImportPreview>
+    previewFile(
             @RequestPart("file") MultipartFile file,
             @RequestParam("degreeProgrammeId") Long degreeProgrammeId,
             @RequestParam("intakeAcademicYear") String intakeAcademicYear) {
 
         try {
             return ResponseEntity.ok(
-                    validationService.validateCsv(
+                    validationService.validateFile(
                             file,
                             degreeProgrammeId,
                             intakeAcademicYear
                     )
             );
+        } catch (IOException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Uploaded file could not be read",
+                    exception
+            );
+        }
+    }
 
+    @PostMapping(
+            value = "/confirm",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<StudentImportService.StudentImportResult>
+    confirmFile(
+            @RequestPart("file") MultipartFile file,
+            @RequestParam("degreeProgrammeId") Long degreeProgrammeId,
+            @RequestParam("intakeAcademicYear") String intakeAcademicYear) {
+
+        try {
+            return ResponseEntity.ok(
+                    importService.confirmImport(
+                            file,
+                            degreeProgrammeId,
+                            intakeAcademicYear
+                    )
+            );
         } catch (IOException exception) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
