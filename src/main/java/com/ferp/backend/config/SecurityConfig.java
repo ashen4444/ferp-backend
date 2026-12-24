@@ -120,6 +120,11 @@ public class SecurityConfig {
                         ).hasRole("JUNIOR_STAFF")
 
                         .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/api/students/*/fourth-year-display"
+                        ).hasRole("JUNIOR_STAFF")
+
+                        .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/students",
                                 "/api/students/*"
