@@ -95,6 +95,21 @@ public class SecurityConfig {
                         ).hasRole("SENIOR_STAFF")
 
                         .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/course-modules",
+                                "/api/course-modules/*"
+                        ).hasAnyRole("SENIOR_STAFF", "JUNIOR_STAFF")
+
+                        .requestMatchers(HttpMethod.POST, "/api/course-modules"
+                        ).hasRole("SENIOR_STAFF")
+
+                        .requestMatchers(HttpMethod.PUT, "/api/course-modules/*"
+                        ).hasRole("SENIOR_STAFF")
+
+                        .requestMatchers(HttpMethod.DELETE, "/api/course-modules/*"
+                        ).hasRole("SENIOR_STAFF")
+
+                        .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/students/import/preview"
                         ).hasRole("JUNIOR_STAFF")
