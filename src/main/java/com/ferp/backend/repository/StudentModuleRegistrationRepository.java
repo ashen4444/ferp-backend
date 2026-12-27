@@ -3,10 +3,25 @@ package com.ferp.backend.repository;
 import com.ferp.backend.entity.StudentModuleRegistration;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface StudentModuleRegistrationRepository extends JpaRepository<StudentModuleRegistration, Long> {
     @EntityGraph(attributePaths = "module")
     List<StudentModuleRegistration> findByAnnualRegistration_IdOrderByIdAsc(Long annualRegistrationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM StudentModuleRegistration r " +
+            "WHERE r.id = :registrationId AND r.annualRegistration.id = :annualId")
+    Optional<StudentModuleRegistration> findByIdAndAnnualIdForUpdate(
+            @Param("registrationId") Long registrationId,
+            @Param("annualId") Long annualId);
+
+    boolean existsByAnnualRegistration_IdAndModule_ModuleIdAndIdNot(
+            Long annualId, Long moduleId, Long registrationId);
 }

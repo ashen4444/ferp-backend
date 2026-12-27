@@ -253,6 +253,7 @@ class StudentAnnualRegistrationServiceTest {
                 row(auxiliary, RegistrationCategory.AUXILIARY, RegistrationStatus.ACTIVE)));
         StudentAnnualRegistrationResponse response = service.getById(50L);
         assertEquals(2, response.modules().size());
+        assertEquals(110L, response.modules().getFirst().registrationId());
         StudentAnnualRegistrationResponse administrative = service.getById(50L, true);
         assertEquals(3, administrative.modules().size());
         assertEquals(RegistrationStatus.DROPPED,
@@ -279,6 +280,7 @@ class StudentAnnualRegistrationServiceTest {
                                           RegistrationCategory category,
                                           RegistrationStatus status) {
         StudentModuleRegistration row = new StudentModuleRegistration();
+        ReflectionTestUtils.setField(row, "id", module.getModuleId() + 100);
         row.setModule(module);
         row.setRegistrationCategory(category);
         row.setRegistrationStatus(status);

@@ -386,7 +386,8 @@ public class StudentAnnualRegistrationService {
         for (StudentModuleRegistration registration : registrations) {
             CourseModule module = registration.getModule();
             if (includeDropped || registration.getRegistrationStatus() == RegistrationStatus.ACTIVE) {
-                entries.add(new RegisteredModule(module.getModuleCode(), module.getModuleName(),
+                entries.add(new RegisteredModule(registration.getId(),
+                        module.getModuleCode(), module.getModuleName(),
                         module.getSemester(), registration.getRegistrationCategory(),
                         registration.getRegistrationStatus(), module.getCreditValue()));
             }

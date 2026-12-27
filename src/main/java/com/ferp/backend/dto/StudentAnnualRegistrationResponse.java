@@ -21,6 +21,7 @@ public record StudentAnnualRegistrationResponse(
         int semesterIIRegisteredCredits
 ) {
     public record RegisteredModule(
+            Long registrationId,
             String moduleCode,
             String moduleName,
             Short semester,

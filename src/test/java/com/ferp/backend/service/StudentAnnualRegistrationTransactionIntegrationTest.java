@@ -5,6 +5,8 @@ import com.ferp.backend.dto.StudentAnnualRegistrationRequest.ModuleSelection;
 import com.ferp.backend.dto.StudentAnnualRegistrationResponse;
 import com.ferp.backend.dto.StudentModuleAddDropRequest;
 import com.ferp.backend.dto.StudentModuleAddDropRequest.DropSelection;
+import com.ferp.backend.dto.StudentModuleCorrectionRequest;
+import com.ferp.backend.entity.StudentModuleRegistration;
 import com.ferp.backend.repository.StudentModuleRegistrationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
@@ -23,9 +26,11 @@ import java.sql.Timestamp;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest
@@ -35,9 +40,11 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
     @Autowired private DataSource dataSource;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private StudentAnnualRegistrationService service;
+    @Autowired private StudentRegistrationCorrectionService correctionService;
     @MockitoSpyBean private StudentModuleRegistrationRepository moduleRegistrations;
 
     private long staffId;
+    private long seniorId;
     private long programmeId;
     private long studentId;
     private long firstModuleId;
@@ -48,6 +55,7 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
     private String secondCode;
     private String thirdCode;
     private String username;
+    private String seniorUsername;
 
     @BeforeEach
     void setUp() throws SQLException {
@@ -74,6 +82,7 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
                 || jdbc.queryForObject("SELECT COUNT(*) FROM course_modules WHERE module_code IN (?, ?, ?)",
                 Long.class, letters + " 11001", letters + " 12012", letters + " 12023") != 0);
         username = "registration-phase2-" + token;
+        seniorUsername = "registration-senior-" + token;
         registrationNumber = prefix + "/2021/001";
         firstCode = letters + " 11001";
         secondCode = letters + " 12012";
@@ -82,6 +91,10 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
                 INSERT INTO users(username, password_hash, role, is_active, must_change_password)
                 VALUES (?, 'test-hash', 'JUNIOR_STAFF', true, false) RETURNING id
                 """, Long.class, username);
+        seniorId = jdbc.queryForObject("""
+                INSERT INTO users(username, password_hash, role, is_active, must_change_password)
+                VALUES (?, 'test-hash', 'SENIOR_STAFF', true, false) RETURNING id
+                """, Long.class, seniorUsername);
         programmeId = jdbc.queryForObject("""
                 INSERT INTO degree_programmes(programme_code, programme_name, duration_years, registration_prefix)
                 VALUES (?, 'Registration transaction test', 4, ?) RETURNING id
@@ -117,6 +130,7 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
         jdbc.update("DELETE FROM students WHERE id = ?", studentId);
         jdbc.update("DELETE FROM degree_programmes WHERE id = ?", programmeId);
         jdbc.update("DELETE FROM users WHERE id = ?", staffId);
+        jdbc.update("DELETE FROM users WHERE id = ?", seniorId);
     }
 
     @Test
@@ -143,6 +157,7 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
                 "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
                 Boolean.class, secondModuleId));
         assertEquals(3, service.getById(created.id()).totalRegisteredCredits());
+        assertNotNull(service.getById(created.id()).modules().getFirst().registrationId());
         assertEquals(1, service.getByRegistrationNumber(registrationNumber).size());
     }
 
@@ -230,6 +245,97 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
         assertFalse(jdbc.queryForObject(
                 "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
                 Boolean.class, thirdModuleId));
+    }
+
+    @Test
+    void seniorCorrectionsPersistCategoryAndReplacementWithoutLosingOldProtection() {
+        long annualId = service.create(request(), username).id();
+        long registrationId = moduleRegistrationId(annualId, secondModuleId);
+        StudentAnnualRegistrationResponse categoryCorrected = correctionService.correct(
+                annualId, registrationId,
+                new StudentModuleCorrectionRequest(null, "AUXILIARY"), seniorUsername);
+        assertEquals(2, categoryCorrected.auxiliaryRegisteredCredits());
+        assertEquals(0, categoryCorrected.optionalRegisteredCredits());
+
+        StudentAnnualRegistrationResponse moduleCorrected = correctionService.correct(
+                annualId, registrationId,
+                new StudentModuleCorrectionRequest(thirdCode, "OPTIONAL"), seniorUsername);
+        assertEquals(4, moduleCorrected.totalRegisteredCredits());
+        assertEquals(1, moduleCorrected.semesterIRegisteredCredits());
+        assertEquals(3, moduleCorrected.semesterIIRegisteredCredits());
+        assertEquals(thirdModuleId, jdbc.queryForObject(
+                "SELECT module_id FROM student_module_registrations WHERE id = ?",
+                Long.class, registrationId));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM student_module_registrations
+                WHERE id = ? AND created_by = ? AND registration_category = 'OPTIONAL'
+                """, Integer.class, registrationId, staffId));
+        assertTrue(jdbc.queryForObject(
+                "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
+                Boolean.class, secondModuleId));
+        assertTrue(jdbc.queryForObject(
+                "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
+                Boolean.class, thirdModuleId));
+        ResponseStatusException duplicate = assertThrows(ResponseStatusException.class,
+                () -> correctionService.correct(annualId, registrationId,
+                        new StudentModuleCorrectionRequest(firstCode, null), seniorUsername));
+        assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
+    }
+
+    @Test
+    void seniorRemovalKeepsAnnualAndOldModuleProtection() {
+        long annualId = service.create(request(), username).id();
+        long registrationId = moduleRegistrationId(annualId, secondModuleId);
+        correctionService.remove(annualId, registrationId, seniorUsername);
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM student_module_registrations WHERE id = ?",
+                Integer.class, registrationId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM student_annual_registrations WHERE id = ?",
+                Integer.class, annualId));
+        assertTrue(jdbc.queryForObject(
+                "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
+                Boolean.class, secondModuleId));
+        assertEquals(1, service.getById(annualId).totalRegisteredCredits());
+    }
+
+    @Test
+    void correctionFailureRollsBackModuleReplacementAndAssignmentFlag() {
+        long annualId = service.create(request(), username).id();
+        long registrationId = moduleRegistrationId(annualId, secondModuleId);
+        doThrow(new DataIntegrityViolationException("simulated protected registration"))
+                .when(moduleRegistrations).saveAndFlush(any(StudentModuleRegistration.class));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> correctionService.correct(annualId, registrationId,
+                        new StudentModuleCorrectionRequest(thirdCode, null), seniorUsername));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(secondModuleId, jdbc.queryForObject(
+                "SELECT module_id FROM student_module_registrations WHERE id = ?",
+                Long.class, registrationId));
+        assertFalse(jdbc.queryForObject(
+                "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
+                Boolean.class, thirdModuleId));
+    }
+
+    @Test
+    void protectedRemovalConflictRollsBackDeletion() {
+        long annualId = service.create(request(), username).id();
+        long registrationId = moduleRegistrationId(annualId, secondModuleId);
+        doThrow(new DataIntegrityViolationException("simulated dependent record"))
+                .when(moduleRegistrations).flush();
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> correctionService.remove(annualId, registrationId, seniorUsername));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM student_module_registrations WHERE id = ?",
+                Integer.class, registrationId));
+    }
+
+    private long moduleRegistrationId(long annualId, long moduleId) {
+        return jdbc.queryForObject("""
+                SELECT id FROM student_module_registrations
+                WHERE annual_registration_id = ? AND module_id = ?
+                """, Long.class, annualId, moduleId);
     }
 
     private StudentAnnualRegistrationRequest request() {
