@@ -145,6 +145,14 @@ public class SecurityConfig {
                                 "/api/students/*"
                         ).hasAnyRole("JUNIOR_STAFF", "SENIOR_STAFF")
 
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/student-annual-registrations")
+                        .hasRole("JUNIOR_STAFF")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/student-annual-registrations",
+                                "/api/student-annual-registrations/*")
+                        .hasAnyRole("JUNIOR_STAFF", "SENIOR_STAFF")
+
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context
