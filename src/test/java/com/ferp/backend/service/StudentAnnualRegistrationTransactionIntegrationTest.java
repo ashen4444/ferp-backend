@@ -3,6 +3,8 @@ package com.ferp.backend.service;
 import com.ferp.backend.dto.StudentAnnualRegistrationRequest;
 import com.ferp.backend.dto.StudentAnnualRegistrationRequest.ModuleSelection;
 import com.ferp.backend.dto.StudentAnnualRegistrationResponse;
+import com.ferp.backend.dto.StudentModuleAddDropRequest;
+import com.ferp.backend.dto.StudentModuleAddDropRequest.DropSelection;
 import com.ferp.backend.repository.StudentModuleRegistrationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -39,9 +42,11 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
     private long studentId;
     private long firstModuleId;
     private long secondModuleId;
+    private long thirdModuleId;
     private String registrationNumber;
     private String firstCode;
     private String secondCode;
+    private String thirdCode;
     private String username;
 
     @BeforeEach
@@ -66,12 +71,13 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
                 """, Long.class, letters, prefix) != 0
                 || jdbc.queryForObject("SELECT COUNT(*) FROM students WHERE registration_number = ? OR phone_number = ?",
                 Long.class, prefix + "/2021/001", phone) != 0
-                || jdbc.queryForObject("SELECT COUNT(*) FROM course_modules WHERE module_code IN (?, ?)",
-                Long.class, letters + " 11001", letters + " 12012") != 0);
+                || jdbc.queryForObject("SELECT COUNT(*) FROM course_modules WHERE module_code IN (?, ?, ?)",
+                Long.class, letters + " 11001", letters + " 12012", letters + " 12023") != 0);
         username = "registration-phase2-" + token;
         registrationNumber = prefix + "/2021/001";
         firstCode = letters + " 11001";
         secondCode = letters + " 12012";
+        thirdCode = letters + " 12023";
         staffId = jdbc.queryForObject("""
                 INSERT INTO users(username, password_hash, role, is_active, must_change_password)
                 VALUES (?, 'test-hash', 'JUNIOR_STAFF', true, false) RETURNING id
@@ -93,6 +99,10 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
                 INSERT INTO course_modules(module_code, module_name, year_of_study, semester, credit_value)
                 VALUES (?, 'Semester two test module', 1, 2, 2) RETURNING module_id
                 """, Long.class, secondCode);
+        thirdModuleId = jdbc.queryForObject("""
+                INSERT INTO course_modules(module_code, module_name, year_of_study, semester, credit_value)
+                VALUES (?, 'Additional semester two test module', 1, 2, 3) RETURNING module_id
+                """, Long.class, thirdCode);
     }
 
     @AfterEach
@@ -102,7 +112,8 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
         jdbc.update("DELETE FROM student_module_registrations WHERE annual_registration_id IN " +
                 "(SELECT id FROM student_annual_registrations WHERE student_id = ?)", studentId);
         jdbc.update("DELETE FROM student_annual_registrations WHERE student_id = ?", studentId);
-        jdbc.update("DELETE FROM course_modules WHERE module_id IN (?, ?)", firstModuleId, secondModuleId);
+        jdbc.update("DELETE FROM course_modules WHERE module_id IN (?, ?, ?)",
+                firstModuleId, secondModuleId, thirdModuleId);
         jdbc.update("DELETE FROM students WHERE id = ?", studentId);
         jdbc.update("DELETE FROM degree_programmes WHERE id = ?", programmeId);
         jdbc.update("DELETE FROM users WHERE id = ?", staffId);
@@ -150,6 +161,75 @@ class StudentAnnualRegistrationTransactionIntegrationTest {
         assertFalse(jdbc.queryForObject(
                 "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
                 Boolean.class, secondModuleId));
+    }
+
+    @Test
+    void addDropPersistsStatusReactivationAndActiveCreditTotals() {
+        long annualId = service.create(request(), username).id();
+        long originalRowId = jdbc.queryForObject("""
+                SELECT id FROM student_module_registrations
+                WHERE annual_registration_id = ? AND module_id = ?
+                """, Long.class, annualId, secondModuleId);
+        Timestamp originalCreatedAt = jdbc.queryForObject("""
+                SELECT created_at FROM student_module_registrations WHERE id = ?
+                """, Timestamp.class, originalRowId);
+        StudentAnnualRegistrationResponse changed = service.addDrop(annualId,
+                new StudentModuleAddDropRequest(
+                        List.of(new ModuleSelection(thirdCode, "AUXILIARY")),
+                        List.of(new DropSelection(secondCode))), username);
+        assertEquals(2, changed.modules().size());
+        assertEquals(1, changed.semesterIRegisteredCredits());
+        assertEquals(3, changed.semesterIIRegisteredCredits());
+        assertEquals(4, changed.totalRegisteredCredits());
+        assertEquals(2, service.getById(annualId).modules().size());
+        assertEquals(3, service.getById(annualId, true).modules().size());
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM student_module_registrations
+                WHERE id = ? AND registration_status = 'DROPPED' AND created_by = ?
+                """, Integer.class, originalRowId, staffId));
+        assertEquals(originalCreatedAt, jdbc.queryForObject(
+                "SELECT created_at FROM student_module_registrations WHERE id = ?",
+                Timestamp.class, originalRowId));
+        assertTrue(jdbc.queryForObject(
+                "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
+                Boolean.class, thirdModuleId));
+
+        StudentAnnualRegistrationResponse reactivated = service.addDrop(annualId,
+                new StudentModuleAddDropRequest(
+                        List.of(new ModuleSelection(secondCode, "OPTIONAL")), List.of()), username);
+        assertEquals(6, reactivated.totalRegisteredCredits());
+        assertEquals(3, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM student_module_registrations WHERE annual_registration_id = ?
+                """, Integer.class, annualId));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM student_module_registrations
+                WHERE id = ? AND registration_status = 'ACTIVE'
+                """, Integer.class, originalRowId));
+        assertEquals(originalCreatedAt, jdbc.queryForObject(
+                "SELECT created_at FROM student_module_registrations WHERE id = ?",
+                Timestamp.class, originalRowId));
+    }
+
+    @Test
+    void addDropFailureRollsBackBothModuleChangesAndPermanentFlag() {
+        long annualId = service.create(request(), username).id();
+        doThrow(new DataIntegrityViolationException("simulated add/drop insertion failure"))
+                .when(moduleRegistrations).saveAllAndFlush(anyList());
+        assertThrows(DataIntegrityViolationException.class, () -> service.addDrop(annualId,
+                new StudentModuleAddDropRequest(
+                        List.of(new ModuleSelection(thirdCode, "AUXILIARY")),
+                        List.of(new DropSelection(secondCode))), username));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM student_module_registrations
+                WHERE annual_registration_id = ? AND module_id = ? AND registration_status = 'ACTIVE'
+                """, Integer.class, annualId, secondModuleId));
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM student_module_registrations
+                WHERE annual_registration_id = ? AND module_id = ?
+                """, Integer.class, annualId, thirdModuleId));
+        assertFalse(jdbc.queryForObject(
+                "SELECT ever_assigned FROM course_modules WHERE module_id = ?",
+                Boolean.class, thirdModuleId));
     }
 
     private StudentAnnualRegistrationRequest request() {

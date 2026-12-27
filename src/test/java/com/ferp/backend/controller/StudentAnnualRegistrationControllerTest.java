@@ -103,8 +103,11 @@ class StudentAnnualRegistrationControllerTest {
 
     @Test
     void getRoutesReturnResponses() throws Exception {
-        when(service.getById(7L)).thenReturn(response());
-        when(service.getByRegistrationNumber("EC/2021/067"))
+        when(service.getById(7L, false)).thenReturn(response());
+        when(service.getById(7L, true)).thenReturn(response());
+        when(service.getByRegistrationNumber("EC/2021/067", false))
+                .thenReturn(List.of(response()));
+        when(service.getByRegistrationNumber("EC/2021/067", true))
                 .thenReturn(List.of(response()));
         mvc.perform(get(URL + "/7").with(user("senior").roles("SENIOR_STAFF")))
                 .andExpect(status().isOk())
@@ -113,15 +116,22 @@ class StudentAnnualRegistrationControllerTest {
                         .with(user("senior").roles("SENIOR_STAFF")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].registrationNumber").value("EC/2021/067"));
+        mvc.perform(get(URL + "/7").param("includeDropped", "true")
+                        .with(user("senior").roles("SENIOR_STAFF")))
+                .andExpect(status().isOk());
+        mvc.perform(get(URL).param("registrationNumber", "EC/2021/067")
+                        .param("includeDropped", "true")
+                        .with(user("senior").roles("SENIOR_STAFF")))
+                .andExpect(status().isOk());
     }
 
     @Test
     void reportsValidationNotFoundAndConflict() throws Exception {
         when(service.create(any(), anyString())).thenThrow(
                 new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid academic year"));
-        when(service.getById(99L)).thenThrow(
+        when(service.getById(99L, false)).thenThrow(
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Annual registration not found"));
-        when(service.getByRegistrationNumber("EC/2021/067")).thenThrow(
+        when(service.getByRegistrationNumber("EC/2021/067", false)).thenThrow(
                 new ResponseStatusException(HttpStatus.CONFLICT, "Registration conflict"));
         mvc.perform(post(URL).with(user("junior").roles("JUNIOR_STAFF"))
                         .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(JSON))

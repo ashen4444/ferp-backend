@@ -65,4 +65,6 @@ public class StudentAnnualRegistration {
     public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+    public void touch() { updatedAt = Instant.now(); }
 }

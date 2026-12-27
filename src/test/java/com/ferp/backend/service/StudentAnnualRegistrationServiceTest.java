@@ -240,7 +240,7 @@ class StudentAnnualRegistrationServiceTest {
     }
 
     @Test
-    void retrievalCountsOnlyActiveRegistrationsAndReturnsAllStatuses() {
+    void retrievalCountsOnlyActiveRegistrationsAndCanIncludeDropped() {
         StudentAnnualRegistration annual = new StudentAnnualRegistration();
         ReflectionTestUtils.setField(annual, "id", 50L);
         annual.setStudent(student);
@@ -252,8 +252,11 @@ class StudentAnnualRegistrationServiceTest {
                 row(semesterTwo, RegistrationCategory.COMPULSORY, RegistrationStatus.DROPPED),
                 row(auxiliary, RegistrationCategory.AUXILIARY, RegistrationStatus.ACTIVE)));
         StudentAnnualRegistrationResponse response = service.getById(50L);
-        assertEquals(3, response.modules().size());
-        assertEquals(RegistrationStatus.DROPPED, response.modules().get(1).registrationStatus());
+        assertEquals(2, response.modules().size());
+        StudentAnnualRegistrationResponse administrative = service.getById(50L, true);
+        assertEquals(3, administrative.modules().size());
+        assertEquals(RegistrationStatus.DROPPED,
+                administrative.modules().get(1).registrationStatus());
         assertEquals((short) 2, response.modules().get(0).creditValue());
         assertEquals(0, response.compulsoryRegisteredCredits());
         assertEquals(2, response.optionalRegisteredCredits());

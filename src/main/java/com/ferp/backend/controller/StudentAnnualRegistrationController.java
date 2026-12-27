@@ -2,6 +2,7 @@ package com.ferp.backend.controller;
 
 import com.ferp.backend.dto.StudentAnnualRegistrationRequest;
 import com.ferp.backend.dto.StudentAnnualRegistrationResponse;
+import com.ferp.backend.dto.StudentModuleAddDropRequest;
 import com.ferp.backend.service.StudentAnnualRegistrationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,14 +43,25 @@ public class StudentAnnualRegistrationController {
     }
 
     @GetMapping("/{id}")
-    public StudentAnnualRegistrationResponse getById(@PathVariable Long id) {
-        return service.getById(id);
+    public StudentAnnualRegistrationResponse getById(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean includeDropped) {
+        return service.getById(id, includeDropped);
     }
 
     @GetMapping
     public List<StudentAnnualRegistrationResponse> getByRegistrationNumber(
-            @RequestParam String registrationNumber) {
-        return service.getByRegistrationNumber(registrationNumber);
+            @RequestParam String registrationNumber,
+            @RequestParam(defaultValue = "false") boolean includeDropped) {
+        return service.getByRegistrationNumber(registrationNumber, includeDropped);
+    }
+
+    @PostMapping("/{annualRegistrationId}/add-drop")
+    public StudentAnnualRegistrationResponse addDrop(
+            @PathVariable Long annualRegistrationId,
+            @RequestBody StudentModuleAddDropRequest request,
+            Authentication authentication) {
+        return service.addDrop(annualRegistrationId, request, authentication.getName());
     }
 
     @ExceptionHandler(ResponseStatusException.class)

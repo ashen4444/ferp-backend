@@ -148,6 +148,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/student-annual-registrations")
                         .hasRole("JUNIOR_STAFF")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/student-annual-registrations/*/add-drop")
+                        .hasRole("JUNIOR_STAFF")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/student-annual-registrations",
                                 "/api/student-annual-registrations/*")
