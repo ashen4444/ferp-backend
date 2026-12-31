@@ -1,8 +1,10 @@
 package com.ferp.backend.repository;
 
 import com.ferp.backend.entity.ExaminationAttempt;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,6 +24,13 @@ public interface ExaminationAttemptRepository extends JpaRepository<ExaminationA
     Optional<ExaminationAttempt> findByRepeatMedicalRegistration_Id(Long repeatMedicalRegistrationId);
 
     List<ExaminationAttempt> findByExaminationSession_IdOrderByIdAsc(Long examinationSessionId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT a FROM ExaminationAttempt a
+            WHERE a.examinationSession.id = :sessionId ORDER BY a.id ASC
+            """)
+    List<ExaminationAttempt> findBySessionForUpdate(@Param("sessionId") Long sessionId);
 
     @EntityGraph(attributePaths = {"examinationSession", "studentModuleRegistration.module"})
     @Query("""
