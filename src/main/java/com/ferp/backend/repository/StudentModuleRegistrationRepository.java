@@ -24,4 +24,8 @@ public interface StudentModuleRegistrationRepository extends JpaRepository<Stude
 
     boolean existsByAnnualRegistration_IdAndModule_ModuleIdAndIdNot(
             Long annualId, Long moduleId, Long registrationId);
+
+    @EntityGraph(attributePaths = {"annualRegistration", "module"})
+    List<StudentModuleRegistration> findByAnnualRegistration_Student_IdAndModule_ModuleIdAndRegistrationStatus(
+            Long studentId, Long moduleId, StudentModuleRegistration.RegistrationStatus status);
 }
