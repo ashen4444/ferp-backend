@@ -169,6 +169,18 @@ public class SecurityConfig {
                                 "/api/repeat-medical-registrations/previous-attempts")
                         .hasAnyRole("JUNIOR_STAFF", "SENIOR_STAFF")
 
+                        .requestMatchers(HttpMethod.POST, "/api/examination-attendance/sessions",
+                                "/api/examination-attendance/sessions/*/complete")
+                        .hasRole("JUNIOR_STAFF")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/examination-attendance/sessions/*/attendance")
+                        .hasRole("JUNIOR_STAFF")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/examination-attendance/sessions",
+                                "/api/examination-attendance/sessions/*",
+                                "/api/examination-attendance/sessions/*/candidates")
+                        .hasAnyRole("JUNIOR_STAFF", "SENIOR_STAFF")
+
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context

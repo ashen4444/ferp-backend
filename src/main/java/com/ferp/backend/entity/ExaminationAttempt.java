@@ -129,4 +129,5 @@ public class ExaminationAttempt {
     public void setPublishedBy(User publishedBy) { this.publishedBy = publishedBy; }
     public Instant getPublishedAt() { return publishedAt; }
     public void setPublishedAt(Instant publishedAt) { this.publishedAt = publishedAt; }
+    public void touch() { updatedAt = Instant.now(); }
 }

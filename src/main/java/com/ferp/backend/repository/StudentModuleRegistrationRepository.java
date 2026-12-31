@@ -28,4 +28,8 @@ public interface StudentModuleRegistrationRepository extends JpaRepository<Stude
     @EntityGraph(attributePaths = {"annualRegistration", "module"})
     List<StudentModuleRegistration> findByAnnualRegistration_Student_IdAndModule_ModuleIdAndRegistrationStatus(
             Long studentId, Long moduleId, StudentModuleRegistration.RegistrationStatus status);
+
+    @EntityGraph(attributePaths = {"annualRegistration.student", "module"})
+    List<StudentModuleRegistration> findByModule_ModuleIdAndAnnualRegistration_AcademicYearAndRegistrationStatus(
+            Long moduleId, String academicYear, StudentModuleRegistration.RegistrationStatus status);
 }

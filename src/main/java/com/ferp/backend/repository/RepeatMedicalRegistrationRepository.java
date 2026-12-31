@@ -24,4 +24,9 @@ public interface RepeatMedicalRegistrationRepository extends JpaRepository<Repea
             ORDER BY r.examinationSession.examinationAcademicYear DESC, r.id ASC
             """)
     List<RepeatMedicalRegistration> findForStudent(@Param("studentId") Long studentId);
+
+    @EntityGraph(attributePaths = {"studentModuleRegistration.annualRegistration.student",
+            "studentModuleRegistration.module", "examinationSession"})
+    List<RepeatMedicalRegistration> findByExaminationSession_IdAndRegistrationStatus(
+            Long sessionId, RepeatMedicalRegistration.RegistrationStatus status);
 }

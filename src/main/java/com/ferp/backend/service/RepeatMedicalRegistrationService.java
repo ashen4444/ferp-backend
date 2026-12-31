@@ -114,7 +114,7 @@ public class RepeatMedicalRegistrationService {
 
         List<RepeatMedicalRegistrationResponse> result = new ArrayList<>();
         for (ResolvedModule item : resolved) {
-            ExaminationSession session = sessions.findByModule_ModuleIdAndExaminationAcademicYear(
+            ExaminationSession session = sessions.findByModuleAndYearForUpdate(
                     item.module().getModuleId(), data.academicYear()).orElse(null);
             if (session == null) {
                 session = new ExaminationSession();
@@ -136,6 +136,10 @@ public class RepeatMedicalRegistrationService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Existing examination session has a different semester for "
                                 + item.module().getModuleCode());
+            }
+            if (session.getAttendanceStatus() == ExaminationSession.AttendanceStatus.COMPLETED) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Examination attendance is already completed for " + item.module().getModuleCode());
             }
             if (registrations.findByExaminationSession_IdAndStudentModuleRegistration_Id(
                     session.getId(), item.original().getId()).isPresent()) {
