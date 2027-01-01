@@ -170,7 +170,7 @@ class ExaminationAttendanceIntegrationTest {
                 """, Integer.class, session, originalIds[0]));
         jdbc.update("""
                 UPDATE examination_attempts SET marks = 72.50, calculated_grade = 'B+',
-                    official_grade = 'B+', medical_status = 'PENDING',
+                    official_grade = 'B+', medical_status = 'APPROVED',
                     withheld_status = 'UNDER_INVESTIGATION'
                 WHERE examination_session_id = ? AND student_module_registration_id = ?
                 """, session, originalIds[0]);
@@ -182,7 +182,7 @@ class ExaminationAttendanceIntegrationTest {
                 SELECT COUNT(*) FROM examination_attempts WHERE examination_session_id = ?
                     AND student_module_registration_id = ? AND attendance_status = 'ABSENT'
                     AND marks = 72.50 AND calculated_grade = 'B+' AND official_grade = 'B+'
-                    AND medical_status = 'PENDING' AND withheld_status = 'UNDER_INVESTIGATION'
+                    AND medical_status = 'APPROVED' AND withheld_status = 'UNDER_INVESTIGATION'
                     AND publication_status = 'UNPUBLISHED' AND updated_by = ?
                 """, Integer.class, session, originalIds[0], staffId));
     }

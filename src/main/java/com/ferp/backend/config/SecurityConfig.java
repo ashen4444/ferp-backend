@@ -190,6 +190,16 @@ public class SecurityConfig {
                                 "/api/examination-results/sessions/*/save")
                         .hasRole("JUNIOR_STAFF")
 
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/examination-special-results/sessions/*/candidates")
+                        .hasAnyRole("JUNIOR_STAFF", "SENIOR_STAFF")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/examination-special-results/sessions/*/medical")
+                        .hasRole("JUNIOR_STAFF")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/examination-special-results/sessions/*/withheld")
+                        .hasRole("SENIOR_STAFF")
+
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context

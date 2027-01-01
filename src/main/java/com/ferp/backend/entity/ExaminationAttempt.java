@@ -11,7 +11,7 @@ public class ExaminationAttempt {
 
     public enum AttemptType { INITIAL, ORDINARY_REPEAT, MEDICAL_FOLLOW_UP, WH_REPEAT }
     public enum AttendanceStatus { NOT_RECORDED, PRESENT, ABSENT }
-    public enum MedicalStatus { NOT_APPLIED, PENDING, APPROVED, REJECTED }
+    public enum MedicalStatus { NOT_APPLIED, APPROVED, REJECTED }
     public enum WithheldStatus { NONE, UNDER_INVESTIGATION, CLEARED, PENALTY_CONFIRMED }
     public enum PublicationStatus { UNPUBLISHED, PUBLISHED }
 

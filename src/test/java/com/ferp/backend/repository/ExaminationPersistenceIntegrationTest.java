@@ -323,7 +323,9 @@ class ExaminationPersistenceIntegrationTest {
         for (String status : new String[]{"PRESENT", "ABSENT", "NOT_RECORDED"}) {
             jdbc.update("UPDATE examination_attempts SET attendance_status = ? WHERE id = ?", status, attempt);
         }
-        for (String status : new String[]{"PENDING", "APPROVED", "REJECTED", "NOT_APPLIED"}) {
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "UPDATE examination_attempts SET medical_status = 'PENDING' WHERE id = ?", attempt));
+        for (String status : new String[]{"APPROVED", "REJECTED", "NOT_APPLIED"}) {
             jdbc.update("UPDATE examination_attempts SET medical_status = ? WHERE id = ?", status, attempt);
         }
         for (String status : new String[]{"UNDER_INVESTIGATION", "CLEARED", "PENALTY_CONFIRMED", "NONE"}) {
