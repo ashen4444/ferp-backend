@@ -191,6 +191,13 @@ public class SecurityConfig {
                         .hasRole("JUNIOR_STAFF")
 
                         .requestMatchers(HttpMethod.GET,
+                                "/api/examination-results/sessions/*/publication-preview")
+                        .hasAnyRole("JUNIOR_STAFF", "SENIOR_STAFF")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/examination-results/sessions/*/publish")
+                        .hasRole("SENIOR_STAFF")
+
+                        .requestMatchers(HttpMethod.GET,
                                 "/api/examination-special-results/sessions/*/candidates")
                         .hasAnyRole("JUNIOR_STAFF", "SENIOR_STAFF")
                         .requestMatchers(HttpMethod.PUT,

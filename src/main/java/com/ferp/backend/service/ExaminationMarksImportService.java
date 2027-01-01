@@ -276,7 +276,7 @@ public class ExaminationMarksImportService {
                 canSave, List.copyOf(previewRows), List.copyOf(missing)), List.copyOf(validMarks), conflict);
     }
 
-    private boolean matchesCandidate(ExaminationSession session,
+    boolean matchesCandidate(ExaminationSession session,
             ExaminationCandidatesResponse.Candidate candidate, ExaminationAttempt attempt) {
         if (!session.getId().equals(attempt.getExaminationSession().getId())
                 || !session.getModule().getModuleId().equals(
