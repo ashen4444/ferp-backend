@@ -25,12 +25,14 @@ public class StudentExaminationResultsService {
     private final UserRepository users;
     private final StudentRepository students;
     private final ExaminationAttemptRepository attempts;
+    private final StudentResultVisibility visibility;
 
     public StudentExaminationResultsService(UserRepository users, StudentRepository students,
-            ExaminationAttemptRepository attempts) {
+            ExaminationAttemptRepository attempts, StudentResultVisibility visibility) {
         this.users = users;
         this.students = students;
         this.attempts = attempts;
+        this.visibility = visibility;
     }
 
     public StudentExaminationResultsResponse getOwnResults(String username,
@@ -93,34 +95,12 @@ public class StudentExaminationResultsService {
 
     private StudentExaminationResultsResponse.ResultRow toResultRow(ExaminationAttempt attempt) {
         CourseModule module = attempt.getStudentModuleRegistration().getModule();
-        Display display = display(attempt);
+        StudentResultVisibility.Display display = visibility.display(attempt);
         return new StudentExaminationResultsResponse.ResultRow(module.getModuleCode(),
                 module.getModuleName(), attempt.getAttemptNumber(),
                 attemptType(attempt.getAttemptType()),
                 attempt.getExaminationSession().getExaminationAcademicYear(),
                 display.result(), display.status());
-    }
-
-    private Display display(ExaminationAttempt attempt) {
-        if (attempt.getWithheldStatus() == ExaminationAttempt.WithheldStatus.UNDER_INVESTIGATION
-                || attempt.getWithheldStatus() == ExaminationAttempt.WithheldStatus.PENALTY_CONFIRMED) {
-            return new Display("WH", "With-held");
-        }
-        if (attempt.getAttendanceStatus() == ExaminationAttempt.AttendanceStatus.ABSENT) {
-            if (attempt.getMedicalStatus() == ExaminationAttempt.MedicalStatus.APPROVED) {
-                return new Display("MED", "Medical approved");
-            }
-            if (attempt.getMedicalStatus() == ExaminationAttempt.MedicalStatus.REJECTED) {
-                return new Display("AB", "Medical rejected");
-            }
-            return new Display("AB", "Absent");
-        }
-        String ordinary = attempt.getPublicationStatus() == ExaminationAttempt.PublicationStatus.PUBLISHED
-                && attempt.getOfficialGrade() != null ? attempt.getOfficialGrade() : "Pending";
-        if (attempt.getWithheldStatus() == ExaminationAttempt.WithheldStatus.CLEARED) {
-            return new Display(ordinary, "With held cleared");
-        }
-        return new Display(ordinary, "");
     }
 
     private String attemptType(ExaminationAttempt.AttemptType type) {
@@ -132,5 +112,4 @@ public class StudentExaminationResultsService {
         };
     }
 
-    private record Display(String result, String status) { }
 }

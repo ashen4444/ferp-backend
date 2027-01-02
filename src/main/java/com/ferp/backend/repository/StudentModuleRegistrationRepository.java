@@ -15,6 +15,17 @@ public interface StudentModuleRegistrationRepository extends JpaRepository<Stude
     @EntityGraph(attributePaths = "module")
     List<StudentModuleRegistration> findByAnnualRegistration_IdOrderByIdAsc(Long annualRegistrationId);
 
+    @EntityGraph(attributePaths = "module")
+    @Query("""
+            SELECT r FROM StudentModuleRegistration r
+            WHERE r.annualRegistration.student.id = :studentId
+                AND r.registrationStatus = :status
+            ORDER BY r.module.yearOfStudy, r.module.semester, r.module.moduleCode, r.id
+            """)
+    List<StudentModuleRegistration> findParticipatingForStudent(
+            @Param("studentId") Long studentId,
+            @Param("status") StudentModuleRegistration.RegistrationStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM StudentModuleRegistration r " +
             "WHERE r.id = :registrationId AND r.annualRegistration.id = :annualId")

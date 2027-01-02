@@ -41,7 +41,8 @@ class StudentExaminationResultsServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new StudentExaminationResultsService(users, students, attempts);
+        service = new StudentExaminationResultsService(users, students, attempts,
+                new StudentResultVisibility());
         account = new User("student-account", "hash", UserRole.STUDENT);
         ReflectionTestUtils.setField(account, "id", 7L);
         account.setActive(true);

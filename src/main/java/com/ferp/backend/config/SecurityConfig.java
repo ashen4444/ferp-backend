@@ -218,6 +218,10 @@ public class SecurityConfig {
                                 "/api/student/examination-results")
                         .hasRole("STUDENT")
 
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/student/academic-summary")
+                        .hasRole("STUDENT")
+
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context
