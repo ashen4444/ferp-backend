@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.EntityGraph;
 
 public interface StudentRepository
         extends JpaRepository<Student, Long>,
@@ -35,6 +36,9 @@ public interface StudentRepository
 
     Optional<Student> findByRegistrationNumber(
             String registrationNumber);
+
+    @EntityGraph(attributePaths = "degreeProgramme")
+    Optional<Student> findByUserAccount_Id(Long userAccountId);
 
     List<Student>
     findByDegreeProgramme_IdAndIntakeAcademicYearOrderByRegistrationNumberAsc(

@@ -58,4 +58,15 @@ public interface ExaminationAttemptRepository extends JpaRepository<ExaminationA
             """)
     List<ExaminationAttempt> findPreviousForStudentAndModule(
             @Param("studentId") Long studentId, @Param("moduleId") Long moduleId);
+
+    @EntityGraph(attributePaths = {"studentModuleRegistration.module", "examinationSession"})
+    @Query("""
+            SELECT a FROM ExaminationAttempt a
+            WHERE a.studentModuleRegistration.annualRegistration.student.id = :studentId
+            ORDER BY a.studentModuleRegistration.module.yearOfStudy,
+                a.studentModuleRegistration.module.semester,
+                a.studentModuleRegistration.module.moduleCode,
+                a.attemptNumber, a.examinationSession.examinationAcademicYear
+            """)
+    List<ExaminationAttempt> findForStudentResults(@Param("studentId") Long studentId);
 }

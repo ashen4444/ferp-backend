@@ -36,6 +36,10 @@ public class Student {
     @JoinColumn(name = "degree_programme_id", nullable = false)
     private DegreeProgramme degreeProgramme;
 
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_account_id", unique = true)
+    private User userAccount;
+
     @Column(name = "intake_academic_year",
             nullable = false, length = 9)
     private String intakeAcademicYear;
@@ -110,6 +114,10 @@ public class Student {
     public DegreeProgramme getDegreeProgramme() {
         return degreeProgramme;
     }
+
+    public User getUserAccount() { return userAccount; }
+
+    public void setUserAccount(User userAccount) { this.userAccount = userAccount; }
 
     public void setDegreeProgramme(DegreeProgramme degreeProgramme) {
         this.degreeProgramme = degreeProgramme;

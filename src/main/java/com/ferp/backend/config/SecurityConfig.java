@@ -207,6 +207,10 @@ public class SecurityConfig {
                                 "/api/examination-special-results/sessions/*/withheld")
                         .hasRole("SENIOR_STAFF")
 
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/student/examination-results")
+                        .hasRole("STUDENT")
+
                         .anyRequest().denyAll()
                 )
                 .securityContext(context -> context
